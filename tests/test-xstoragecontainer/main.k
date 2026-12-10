@@ -67,7 +67,7 @@ _test1 = metav1alpha1.CompositionTest {
             }
             metadata.name = "refazurestoragecontaine"
             spec.forProvider: {
-                accountKind: "BlobStorage"
+                accountKind: "StorageV2"
                 accountReplicationType: "LRS"
                 accountTier: "Standard"
                 location: "eastus"
@@ -117,7 +117,7 @@ _test2 = metav1alpha1.CompositionTest {
             }
             metadata.name = "refazurestoragecontaine"
             spec.forProvider: {
-                accountKind: "BlobStorage"
+                accountKind: "StorageV2"
                 accountReplicationType: "LRS"
                 accountTier: "Standard"
                 location: "eastus"
