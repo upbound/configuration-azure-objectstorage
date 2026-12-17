@@ -44,8 +44,10 @@ _items = [
                 }
             ]
             skipDelete = False
-            # 5 minutes
-            timeoutSeconds = 300
+            # The resource group, the storage account (1-2 minutes in Azure) and the
+            # container, plus the provider coming up on a fresh control plane, don't
+            # fit in 5 minutes.
+            timeoutSeconds = 1800
         }
     }
 ]
