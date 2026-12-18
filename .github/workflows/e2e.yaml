@@ -412,6 +412,25 @@ jobs:
             fi
           fi
           failed=() retry=()
+          # CANARY ONLY, never merge: force an early abort in attempt 1. Once
+          # chainsaw starts the assert, reject all TCP to the control plane's
+          # API server (the Space ingress) for 30 s: a connection outage
+          # longer than client-go's ~10 s of retries, so chainsaw's assert
+          # ends on a read error and prints the last mismatch.
+          if [ "${ATTEMPT}" = 1 ]; then
+            (
+              until grep -qE '\|[^|]*ASSERT[^|]*\|[^|]*RUN' "${RUNNER_TEMP}/e2e-e2etest-xstoragecontainer-1.log" 2>/dev/null; do sleep 1; done
+              kcs=(/tmp/e2etest-xstoragecontainer*/kubeconfig.yaml)
+              host=$(awk '/server:/ {print $2; exit}' "${kcs[0]:-/dev/null}" | sed -E 's#^https://([^/:]+).*#\1#')
+              host=${host:-upbound-gcp-us-central-1.spaces.upbound.io}
+              ips=$(getent ahostsv4 "${host}" | awk '{print $1}' | sort -u)
+              for ip in ${ips}; do sudo iptables -I OUTPUT -d "${ip}" -p tcp -j REJECT --reject-with tcp-reset; done
+              echo "CANARY $(date -u +%T): rejecting TCP to ${host} (${ips//$'\n'/ }) for 30 s"
+              sleep 30
+              for ip in ${ips}; do sudo iptables -D OUTPUT -d "${ip}" -p tcp -j REJECT --reject-with tcp-reset; done
+              echo "CANARY $(date -u +%T): fault removed"
+            ) &
+          fi
           for t in "${tests[@]}"; do
             log="${RUNNER_TEMP}/e2e-${t##*/}-${ATTEMPT}.log"
             if up test run "${t}" --e2e --skip-control-plane-cleanup 2>&1 | tee "${log}"; then
@@ -444,6 +463,8 @@ jobs:
             fi
             echo "- ❌ \`${t}\` failed; no retry: ${why}." >> "${GITHUB_STEP_SUMMARY}"
           done
+          # CANARY ONLY: the fault must be gone before the next step.
+          wait
           [ "${#failed[@]}" -eq 0 ] && exit 0
           if [ "${ATTEMPT}" = 1 ] && [ "${#retry[@]}" -eq "${#failed[@]}" ]; then
             echo "retry=${retry[*]}" >> "${GITHUB_OUTPUT}"
